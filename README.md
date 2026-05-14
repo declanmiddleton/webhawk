@@ -1,5 +1,8 @@
 # WebHawk
 
+<img width="768" height="556" alt="Screenshot 2026-05-15 at 9 20 11 AM" src="https://github.com/user-attachments/assets/9bdd2d66-92ba-45c8-9fee-18b933b3995f" />
+<img width="1028" height="528" alt="Screenshot 2026-05-15 at 9 20 16 AM" src="https://github.com/user-attachments/assets/8b60d14c-d046-448b-acfa-a866180d1b49" />
+
 WebHawk is an explainable web reconnaissance assistant for authorized testing. It fingerprints web technologies, analyzes visible attack surface, reviews security headers, and safely validates user-selected LFI parameters with evidence-based reporting.
 
 **DISCLAIMER: This tool is strictly for educational and authorized security testing only. Do not use this tool on systems you do not own or have explicit permission to test.**
