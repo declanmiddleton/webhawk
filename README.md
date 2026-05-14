@@ -1,72 +1,103 @@
 # WebHawk
 
-WebHawk is an authorized web reconnaissance and testing tool. Its purpose is to fingerprint web technologies from HTTP headers, response bodies, cookies, and common framework indicators. It also includes an optional LFI testing module.
+WebHawk is an explainable web reconnaissance assistant for authorized testing. It fingerprints web technologies, analyzes visible attack surface, reviews security headers, and safely validates user-selected LFI parameters with evidence-based reporting.
 
 **DISCLAIMER: This tool is strictly for educational and authorized security testing only. Do not use this tool on systems you do not own or have explicit permission to test.**
 
 ## Features
-- Fingerprint server technologies (Apache, Nginx, PHP, Express, Laravel, WordPress, Flask, Django, ASP.NET, Cloudflare, etc.)
-- Analyze HTTP headers and cookies.
-- Check for security headers.
-- Safe Local File Inclusion (LFI) testing module.
-- Rate limiting and customizable timeouts.
-- Clean terminal output with `rich`.
-- JSON result export.
+
+- **Explainable Fingerprinting**: Don't just detect technologies—WebHawk provides confidence levels, evidence sources, and clear reasoning for why a technology was detected.
+- **External JSON Signatures**: Easily expand detection capabilities by adding signatures to `signatures/technologies.json` and `signatures/security_headers.json`.
+- **Intelligent Parameter Extraction**: Automatically extracts URL parameters and ranks them by "Interest Level" for manual testing.
+- **Advanced Baseline LFI Engine**: Automatically establishes a baseline response profile to detect percentage-based changes and output reliable indicators without noisy false positives.
+- **Output Modes**: Choose between `pro` (structured table reports), `ctf` (quick hits), and `learning` (provides beginner-friendly explanations for missing security headers and detected technologies).
+- **Comprehensive Reporting**: Export scans to both JSON and Markdown formats.
+- **Redacted Previews**: The LFI module safely truncates and redacts responses to prevent dumping sensitive files to the terminal.
 
 ## Installation
 
-1. Clone or download this repository.
-2. Install the required Python packages:
-
+1. Clone the repository:
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/declan/webhawk.git
+cd webhawk
 ```
 
-## Usage
-
-Basic usage requires only the target URL:
+2. (Optional) Create a virtual environment:
 ```bash
-python webhawk.py https://example.com
+python3 -m venv venv
+source venv/bin/activate
 ```
 
-Show raw headers and inspect the response body:
+3. Install locally:
 ```bash
-python webhawk.py https://example.com --headers --body-check
+pip install .
 ```
 
-Export to JSON:
+## Basic Usage
+
+Basic reconnaissance against a target:
 ```bash
-python webhawk.py https://example.com --json output.json
+webhawk https://example.com
 ```
 
-Custom timeout and delay:
+Run in "Learning Mode" with full explanations:
 ```bash
-python webhawk.py https://example.com --timeout 8 --delay 0.5
+webhawk https://example.com --mode learning --explain
+```
+
+Export detailed JSON and Markdown reports:
+```bash
+webhawk https://example.com --json report.json --markdown report.md
 ```
 
 ### LFI Testing Module
 
-The LFI module requires explicit flags to run:
-- `--lfi`: Enable the module.
-- `--param <name>`: The GET parameter to inject.
-- `--wordlist <path>`: The list of payloads to test.
+The LFI module is completely opt-in and requires an explicit parameter and wordlist to run.
 
 ```bash
-python webhawk.py "http://localhost/page.php?file=test" --lfi --param file --wordlist payloads/lfi.txt
+webhawk "https://example.com/page.php?file=test" \
+  --lfi \
+  --param file \
+  --wordlist payloads/lfi.txt \
+  --baseline \
+  --stop-on-hit
 ```
 
-## Adding Signatures
-To add new technology fingerprints, edit the dictionaries in `modules/fingerprint.py`. The tool supports Header, Cookie, and Response Body regular expression matching.
+## Advanced Options
 
-## Limitations
-- Does not automatically crawl or spider.
-- Does not bypass WAFs or implement stealth/evasion techniques.
-- LFI module uses non-destructive verification patterns and truncates responses.
+```text
+  target                The target URL to scan.
+
+  --headers             Show raw response headers.
+  --cookies             Show cookies returned by the target.
+  --body-check          Enable response body fingerprinting.
+  --security-headers    Show detailed security header analysis.
+  --params              Show parameters found in the target URL.
+  --interesting-params  Rank parameters that may be interesting for manual testing.
+
+  --follow-redirects    Follow HTTP redirects.
+  --timeout TIMEOUT     Set request timeout in seconds (default: 10).
+  --delay DELAY         Delay between requests in seconds (default: 0.3).
+  --user-agent AGENT    Use a custom User-Agent header.
+  --proxy PROXY         Send requests through a proxy.
+
+  --json FILE           Export results to JSON.
+  --markdown FILE       Export results to Markdown.
+  --mode {ctf,pro,learning} Change output style (default: pro).
+  --explain             Explain each finding in beginner-friendly language.
+
+  --lfi                 Enable Local File Inclusion testing.
+  --param PARAM         Parameter name to test for LFI.
+  --wordlist FILE       Payload wordlist for LFI testing.
+  --baseline            Compare test responses against the original response.
+  --stop-on-hit         Stop LFI testing after the first strong detection.
+```
 
 ## Roadmap
-- Add YAML-based fingerprint signatures.
+
 - Add Wappalyzer-style detection rules.
-- Add CMS version detection.
+- Add CMS version confidence scoring.
 - Add robots.txt and sitemap.xml discovery.
 - Add passive JavaScript library detection.
-- Add HTML report export.
+- Add scan comparison over time.
+- Authorized bulk mode with strict limits.

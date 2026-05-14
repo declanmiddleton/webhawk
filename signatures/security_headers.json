@@ -1,0 +1,32 @@
+{
+  "Content-Security-Policy": {
+    "meaning": "Defines where scripts, styles, images, and other resources are allowed to load from.",
+    "why_it_matters": "CSP can significantly reduce the impact of Cross-Site Scripting (XSS) and data injection attacks.",
+    "recommendation": "Add a carefully tested Content-Security-Policy header using a strong allowlist."
+  },
+  "Strict-Transport-Security": {
+    "meaning": "Enforces secure (HTTP over SSL/TLS) connections to the server.",
+    "why_it_matters": "Prevents man-in-the-middle attacks and SSL stripping by forcing browsers to only use HTTPS.",
+    "recommendation": "Ensure HSTS is implemented with a long max-age and consider the includeSubDomains directive."
+  },
+  "X-Frame-Options": {
+    "meaning": "Indicates whether a browser should be allowed to render a page in a <frame>, <iframe>, <embed> or <object>.",
+    "why_it_matters": "Protects against clickjacking attacks by ensuring your content cannot be embedded into other sites.",
+    "recommendation": "Set X-Frame-Options to DENY or SAMEORIGIN."
+  },
+  "X-Content-Type-Options": {
+    "meaning": "Prevents the browser from interpreting files as a different MIME type to what is specified.",
+    "why_it_matters": "Mitigates MIME-sniffing vulnerabilities, preventing browsers from executing non-executable files.",
+    "recommendation": "Set X-Content-Type-Options to nosniff."
+  },
+  "Referrer-Policy": {
+    "meaning": "Controls how much referrer information (sent via the Referer header) should be included with requests.",
+    "why_it_matters": "Prevents leaking sensitive URL parameters or internal paths to external sites.",
+    "recommendation": "Set to strict-origin-when-cross-origin or no-referrer."
+  },
+  "Permissions-Policy": {
+    "meaning": "Allows a site to control which features and APIs can be used in the browser.",
+    "why_it_matters": "Limits the attack surface by disabling unnecessary browser features like geolocation or camera.",
+    "recommendation": "Explicitly define allowed features and restrict sensitive APIs."
+  }
+}

@@ -3,21 +3,32 @@ import time
 from typing import Tuple, Dict, Any, Optional
 
 class Requester:
-    def __init__(self, user_agent: str = "WebHawk/1.0", timeout: int = 10, delay: float = 0.3, follow_redirects: bool = False):
+    def __init__(self, user_agent: str = "WebHawk/1.0", timeout: int = 10, delay: float = 0.3, follow_redirects: bool = False, proxy: Optional[str] = None, max_requests: int = 0):
         self.user_agent = user_agent
         self.timeout = timeout
         self.delay = delay
         self.follow_redirects = follow_redirects
+        self.max_requests = max_requests
+        self.requests_made = 0
+        
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": self.user_agent})
+        
+        if proxy:
+            self.session.proxies = {"http": proxy, "https": proxy}
 
     def request(self, url: str, method: str = "GET") -> Tuple[Optional[requests.Response], Optional[str]]:
         """
         Send an HTTP request with built-in delay, timeout, and exception handling.
         Returns a tuple of (Response object, Error message).
         """
+        if self.max_requests > 0 and self.requests_made >= self.max_requests:
+            return None, f"Max requests ({self.max_requests}) reached."
+
         if self.delay > 0:
             time.sleep(self.delay)
+
+        self.requests_made += 1
 
         try:
             response = self.session.request(

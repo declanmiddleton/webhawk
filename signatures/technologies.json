@@ -1,0 +1,137 @@
+[
+  {
+    "name": "WordPress",
+    "body_contains": [
+      "/wp-content/",
+      "/wp-includes/"
+    ],
+    "headers": {
+      "X-Generator": "WordPress",
+      "X-Redirect-By": "WordPress"
+    },
+    "cookies": [
+      "wordpress_logged_in",
+      "wp-settings"
+    ],
+    "confidence": "High",
+    "reasoning": "WordPress commonly exposes static assets through /wp-content/ and /wp-includes/. Headers and cookies specific to WordPress provide strong indicators."
+  },
+  {
+    "name": "Nginx",
+    "headers": {
+      "Server": "nginx"
+    },
+    "confidence": "High",
+    "reasoning": "The Server header explicitly identifies Nginx as the reverse proxy or web server."
+  },
+  {
+    "name": "Apache",
+    "headers": {
+      "Server": "Apache"
+    },
+    "confidence": "High",
+    "reasoning": "The Server header explicitly identifies Apache as the web server."
+  },
+  {
+    "name": "PHP",
+    "headers": {
+      "X-Powered-By": "PHP"
+    },
+    "cookies": [
+      "PHPSESSID"
+    ],
+    "confidence": "High",
+    "reasoning": "The X-Powered-By header or PHPSESSID cookie are default indicators of PHP backend processing."
+  },
+  {
+    "name": "Laravel",
+    "body_contains": [
+      "Laravel v\\d+\\.\\d+\\.\\d+ \\(PHP v\\d+\\.\\d+\\.\\d+\\)"
+    ],
+    "cookies": [
+      "laravel_session"
+    ],
+    "confidence": "High",
+    "reasoning": "The laravel_session cookie is a strong Laravel framework indicator. Default error pages may also leak versions."
+  },
+  {
+    "name": "Django",
+    "body_contains": [
+      "csrfmiddlewaretoken"
+    ],
+    "cookies": [
+      "csrftoken"
+    ],
+    "confidence": "Medium",
+    "reasoning": "Django's default CSRF token naming convention is a strong hint, though other frameworks occasionally use similar names."
+  },
+  {
+    "name": "Express / Node.js",
+    "headers": {
+      "X-Powered-By": "Express"
+    },
+    "cookies": [
+      "connect.sid"
+    ],
+    "confidence": "Medium",
+    "reasoning": "The connect.sid cookie is the default session identifier for express-session middleware."
+  },
+  {
+    "name": "ASP.NET",
+    "headers": {
+      "X-Powered-By": "ASP\\.NET",
+      "X-AspNet-Version": ".*"
+    },
+    "cookies": [
+      "ASP.NET_SessionId"
+    ],
+    "confidence": "High",
+    "reasoning": "Standard ASP.NET headers and session cookies confirm the Microsoft stack."
+  },
+  {
+    "name": "Next.js",
+    "body_contains": [
+      "/_next/static/"
+    ],
+    "headers": {
+      "X-Powered-By": "Next\\.js"
+    },
+    "confidence": "High",
+    "reasoning": "Next.js serves its static assets from the unique /_next/static/ route."
+  },
+  {
+    "name": "React",
+    "body_contains": [
+      "data-reactroot"
+    ],
+    "confidence": "Medium",
+    "reasoning": "The data-reactroot attribute is a classic indicator of React rendering, though sometimes absent in modern builds."
+  },
+  {
+    "name": "Cloudflare",
+    "headers": {
+      "Server": "cloudflare",
+      "CF-Ray": ".*",
+      "CF-Cache-Status": ".*"
+    },
+    "body_contains": [
+      "cf-browser-verification",
+      "cloudflare-nginx"
+    ],
+    "confidence": "Medium",
+    "reasoning": "Cloudflare sets specific proxy headers (CF-Ray) and occasionally injects challenge pages."
+  },
+  {
+    "name": "Drupal",
+    "headers": {
+      "X-Generator": "Drupal",
+      "X-Drupal-Cache": ".*"
+    },
+    "body_contains": [
+      "Drupal\\.settings",
+      "/sites/default/"
+    ],
+    "confidence": "High",
+    "reasoning": "Drupal's unique path structures (/sites/default/) and generator headers are highly distinctive."
+  }
+]

@@ -1,124 +1,58 @@
+import json
 import re
+import os
 from typing import Dict, List, Any
-
-# Signatures for technology detection
-HEADERS_SIGS = {
-    "X-Powered-By": {
-        "PHP": "PHP",
-        "Express": "Express",
-        "ASP.NET": "ASP\\.NET",
-        "Next.js": "Next\\.js"
-    },
-    "Server": {
-        "Apache": "Apache",
-        "Nginx": "nginx",
-        "Cloudflare": "cloudflare",
-        "LiteSpeed": "LiteSpeed"
-    },
-    "X-Generator": {
-        "WordPress": "WordPress",
-        "Drupal": "Drupal"
-    },
-    "X-AspNet-Version": {
-        "ASP.NET": ".*"
-    },
-    "CF-Ray": {
-        "Cloudflare": ".*"
-    },
-    "X-Drupal-Cache": {
-        "Drupal": ".*"
-    },
-    "X-LiteSpeed-Cache": {
-        "LiteSpeed": ".*"
-    }
-}
-
-COOKIES_SIGS = {
-    "PHPSESSID": "PHP",
-    "laravel_session": "Laravel",
-    "csrftoken": "Django",
-    "connect.sid": "Express/Node.js",
-    "ASP.NET_SessionId": "ASP.NET",
-    "wp-settings": "WordPress",
-    "wordpress_logged_in": "WordPress"
-}
-
-BODY_SIGS = {
-    "WordPress": [r"wp-content", r"wp-includes"],
-    "Joomla": [r"<meta name=\"generator\" content=\"Joomla"],
-    "Drupal": [r"Drupal\\.settings", r"/sites/default/files/"],
-    "React": [r"data-reactroot", r"id=\"root\""],
-    "Vue": [r"data-v-"],
-    "Next.js": [r"/_next/static/"],
-    "Laravel": [r"Laravel v\\d+\\.\\d+\\.\\d+ \\(PHP v\\d+\\.\\d+\\.\\d+\\)"],
-    "Django": [r"csrfmiddlewaretoken"],
-    "Flask/Jinja": [r"werkzeug\\.exceptions"],
-    "Bootstrap": [r"bootstrap\\.min\\.css", r"bootstrap\\.min\\.js"],
-    "jQuery": [r"jquery\\.min\\.js"],
-    "Tailwind": [r"tailwind\\.min\\.css"],
-    "Cloudflare": [r"cf-browser-verification", r"cloudflare-nginx"]
-}
-
-SECURITY_HEADERS = [
-    "Content-Security-Policy",
-    "Strict-Transport-Security",
-    "X-Frame-Options",
-    "X-Content-Type-Options",
-    "Referrer-Policy",
-    "Permissions-Policy"
-]
 
 class Fingerprinter:
     def __init__(self):
-        pass
-
-    def check_security_headers(self, headers: Dict[str, str]) -> Dict[str, str]:
-        """Check presence of security headers."""
-        results = {}
-        headers_lower = {k.lower(): v for k, v in headers.items()}
-        for sh in SECURITY_HEADERS:
-            if sh.lower() in headers_lower:
-                results[sh] = "Present"
-            else:
-                results[sh] = "Missing"
-        return results
+        self.tech_sigs = []
+        sig_path = os.path.join(os.path.dirname(__file__), "..", "signatures", "technologies.json")
+        try:
+            with open(sig_path, 'r', encoding='utf-8') as f:
+                self.tech_sigs = json.load(f)
+        except Exception as e:
+            print(f"[!] Error loading technology signatures: {e}")
 
     def analyze(self, headers: Dict[str, str], cookies: Dict[str, str], body: str) -> List[Dict[str, Any]]:
-        """
-        Analyze headers, cookies, and body to detect technologies.
-        """
         technologies = []
-        detected = set() # Keep track to avoid duplicates if possible, or allow to build confidence
+        headers_lower = {k.lower(): v for k, v in headers.items()}
+        cookies_lower = {k.lower(): v for k, v in cookies.items()}
 
-        def add_tech(name: str, confidence: str, source: str, evidence: str):
-            # To avoid clutter, we just add it
-            technologies.append({
-                "name": name,
-                "confidence": confidence,
-                "source": source,
-                "evidence": evidence
-            })
-
-        # Check Headers
-        for header_name, header_val in headers.items():
-            for sig_header, tech_dict in HEADERS_SIGS.items():
-                if header_name.lower() == sig_header.lower():
-                    for tech_name, pattern in tech_dict.items():
-                        if re.search(pattern, header_val, re.IGNORECASE):
-                            add_tech(tech_name, "High", "Header", f"{header_name}: {header_val}")
-
-        # Check Cookies
-        for cookie_name in cookies.keys():
-            for sig_cookie, tech_name in COOKIES_SIGS.items():
-                if sig_cookie.lower() in cookie_name.lower():
-                    add_tech(tech_name, "High", "Cookie", cookie_name)
-
-        # Check Body
-        if body:
-            for tech_name, patterns in BODY_SIGS.items():
-                for pattern in patterns:
-                    if re.search(pattern, body, re.IGNORECASE):
-                        add_tech(tech_name, "Medium", "Body", pattern)
-                        break # Only report once per tech for body
+        for sig in self.tech_sigs:
+            name = sig.get("name", "Unknown")
+            confidence = sig.get("confidence", "Low")
+            reasoning = sig.get("reasoning", "")
+            
+            evidence_sources = []
+            
+            # Check Headers
+            sig_headers = sig.get("headers", {})
+            for h_key, h_pattern in sig_headers.items():
+                if h_key.lower() in headers_lower:
+                    if re.search(h_pattern, headers_lower[h_key.lower()], re.IGNORECASE):
+                        evidence_sources.append(f"Header: {h_key}: {headers_lower[h_key.lower()]}")
+            
+            # Check Cookies
+            sig_cookies = sig.get("cookies", [])
+            for c_key in sig_cookies:
+                for active_cookie in cookies_lower.keys():
+                    if c_key.lower() in active_cookie.lower():
+                        evidence_sources.append(f"Cookie: {active_cookie}")
+                        
+            # Check Body
+            sig_body = sig.get("body_contains", [])
+            if body:
+                for b_pattern in sig_body:
+                    if re.search(b_pattern, body, re.IGNORECASE):
+                        evidence_sources.append(f"HTML Body: Found pattern '{b_pattern}'")
+            
+            if evidence_sources:
+                technologies.append({
+                    "name": name,
+                    "confidence": confidence,
+                    "sources": evidence_sources,
+                    "evidence": ", ".join(evidence_sources[:2]) + ("..." if len(evidence_sources) > 2 else ""),
+                    "reasoning": reasoning
+                })
 
         return technologies

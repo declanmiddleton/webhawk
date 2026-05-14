@@ -1,160 +1,151 @@
-import argparse
-import sys
+#!/usr/bin/env python3
+import time
+from modules.cli import get_parser
 from modules.requester import Requester
 from modules.fingerprint import Fingerprinter
+from modules.headers import HeaderAnalyzer
+from modules.params import extract_params
 from modules.lfi import LFITester
 from modules.output import (
     print_banner, print_target_info, print_technologies,
-    print_security_headers, export_json, console
+    print_security_headers, print_parameters, console
 )
-from modules.utils import is_valid_url
+from modules.report import export_json, export_markdown
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="WebHawk - An authorized web reconnaissance and testing tool.",
-        epilog="DISCLAIMER: For educational and authorized security testing only."
-    )
-
-    parser.add_argument("target", help="Target URL (e.g., https://example.com)")
-    parser.add_argument("--headers", action="store_true", help="Show raw response headers")
-    parser.add_argument("--cookies", action="store_true", help="Show cookies")
-    parser.add_argument("--body-check", action="store_true", help="Inspect response body fingerprints")
-    parser.add_argument("--json", dest="json_out", metavar="FILE", help="Export results to JSON file")
-    
-    parser.add_argument("--timeout", type=int, default=10, help="Timeout in seconds (default: 10)")
-    parser.add_argument("--delay", type=float, default=0.3, help="Delay between requests in seconds (default: 0.3)")
-    parser.add_argument("--user-agent", dest="user_agent", default="WebHawk/1.0", help="Custom User-Agent")
-    parser.add_argument("--follow-redirects", action="store_true", help="Follow HTTP redirects")
-    
-    parser.add_argument("--lfi", action="store_true", help="Enable LFI testing module")
-    parser.add_argument("--param", help="Parameter to test for LFI")
-    parser.add_argument("--wordlist", help="Path to LFI payload wordlist")
-    parser.add_argument("--max-preview", dest="max_preview", type=int, default=300, help="Limit LFI response preview size (default: 300)")
-    
-    # Optional verbose flag
-    parser.add_argument("--verbose", action="store_true", help="Detailed output")
-
+    parser = get_parser()
     args = parser.parse_args()
+
+    # Determine scheme
+    target_url = args.target
+    if not target_url.startswith('http://') and not target_url.startswith('https://'):
+        target_url = 'https://' + target_url
 
     print_banner()
 
-    if not is_valid_url(args.target):
-        console.print("[bold red][!][/bold red] Invalid target URL provided.")
-        sys.exit(1)
-
-    if args.lfi and (not args.param or not args.wordlist):
-        console.print("[bold red][!][/bold red] LFI testing requires both --param and --wordlist.")
-        sys.exit(1)
-
-    # 1. Initialize Requester
+    start_time = time.time()
+    
+    # Initialize Requester
     requester = Requester(
         user_agent=args.user_agent,
         timeout=args.timeout,
         delay=args.delay,
-        follow_redirects=args.follow_redirects
+        follow_redirects=args.follow_redirects,
+        proxy=args.proxy,
+        max_requests=args.max_requests
     )
 
-    # 2. Initial Base Request
-    console.print(f"[*] Fetching base URL: {args.target}")
-    response, error = requester.request(args.target)
-    
-    if error:
-        console.print(f"[bold red][!][/bold red] {error}")
-        sys.exit(1)
+    console.print(f"[*] Testing connection to {target_url}...")
+    response, error = requester.request(target_url, method="GET")
 
-    if not response:
-        console.print("[bold red][!][/bold red] No response received.")
-        sys.exit(1)
+    if error or not response:
+        console.print(f"[bold red][!] Error connecting to target: {error}[/bold red]")
+        return
 
-    # Extract info
-    headers = dict(response.headers)
-    cookies = dict(response.cookies)
-    body = response.text if args.body_check else ""
-    server_header = headers.get("Server", "Unknown")
+    end_time = time.time()
+    response_time_ms = int((end_time - start_time) * 1000)
 
-    if args.headers:
-        console.print("[bold blue][*] Raw Headers:[/bold blue]")
-        for k, v in headers.items():
+    # Server OS guessing for output flavor
+    server_header = response.headers.get("Server", "Unknown")
+    os_type = "Unknown"
+    if "iis" in server_header.lower() or "windows" in server_header.lower():
+        os_type = "Windows"
+    elif "nginx" in server_header.lower() or "apache" in server_header.lower():
+        os_type = "Linux"
+
+    final_url = response.url
+    print_target_info(final_url, response.status_code, server_header, os_type)
+    console.print(f"[bold green][+][/bold green] Response time: {response_time_ms}ms\\n")
+
+    # Output generation tracking for report
+    report_data = {
+        "tool": "WebHawk",
+        "version": "1.0",
+        "target": final_url,
+        "status_code": response.status_code,
+        "response_time_ms": response_time_ms,
+        "technologies": [],
+        "security_headers": {},
+        "parameters": [],
+        "lfi_results": []
+    }
+
+    # Headers
+    if args.headers or args.verbose:
+        console.print("[bold green][+][/bold green] Raw Headers:")
+        for k, v in response.headers.items():
             console.print(f"  {k}: {v}")
         console.print("")
 
-    if args.cookies:
-        console.print("[bold blue][*] Cookies:[/bold blue]")
-        if cookies:
-            for k, v in cookies.items():
-                console.print(f"  {k}: {v}")
+    # Cookies
+    if args.cookies or args.verbose:
+        console.print("[bold green][+][/bold green] Cookies:")
+        if response.cookies:
+            for c in response.cookies:
+                console.print(f"  {c.name}: {c.value}")
         else:
-            console.print("  No cookies found.")
+            console.print("  None")
         console.print("")
 
-    # 3. Fingerprinting & OS Detection
+    # Passive Technology Fingerprinting
     fingerprinter = Fingerprinter()
-    technologies = fingerprinter.analyze(headers, cookies, body)
-    sec_headers = fingerprinter.check_security_headers(headers)
+    body_text = response.text if args.body_check or args.verbose else ""
+    technologies = fingerprinter.analyze(response.headers, response.cookies.get_dict(), body_text)
+    report_data["technologies"] = technologies
+    
+    if technologies:
+        print_technologies(technologies, mode=args.mode, explain=args.explain)
 
-    os_type = "Unknown"
-    for tech in technologies:
-        name = tech['name'].lower()
-        if name in ['asp.net', 'iis', 'windows']:
-            os_type = "Windows"
-            break
-        elif name in ['linux', 'ubuntu', 'debian', 'centos']:
-            os_type = "Linux"
-            break
-            
-    if os_type == "Unknown":
-        sh = server_header.lower()
-        if "ubuntu" in sh or "debian" in sh or "centos" in sh:
-            os_type = "Linux"
-        elif "win32" in sh or "iis" in sh:
-            os_type = "Windows"
+    # Security Headers
+    if args.security_headers or args.mode in ['pro', 'learning']:
+        header_analyzer = HeaderAnalyzer()
+        sec_headers = header_analyzer.analyze_security_headers(response.headers)
+        report_data["security_headers"] = sec_headers
+        print_security_headers(sec_headers, mode=args.mode, explain=args.explain)
 
-    print_target_info(args.target, response.status_code, server_header, os_type)
+    # Parameters
+    if args.params or args.interesting_params or args.mode in ['pro', 'learning']:
+        params = extract_params(final_url)
+        report_data["parameters"] = params
+        if args.interesting_params or args.mode in ['pro', 'learning']:
+            print_parameters(params)
+        elif args.params:
+            console.print("[bold green][+][/bold green] All Parameters:")
+            for p in params:
+                console.print(f"  {p['name']}")
+            console.print("")
 
-    # 3.5 Common Directory Discovery
-    console.print("[bold blue][*] Checking common directories...[/bold blue]")
-    from urllib.parse import urlparse
-    parsed = urlparse(args.target)
-    base_url_only = f"{parsed.scheme}://{parsed.netloc}"
-    for file in ['/robots.txt', '/sitemap.xml']:
-        test_url = base_url_only + file
-        resp, err = requester.request(test_url)
-        if resp and resp.status_code == 200:
-            console.print(f"  [+] Found: {test_url}")
-        else:
-            console.print(f"  [-] Not found: {test_url}")
-    console.print("")
-
-    print_technologies(technologies)
-    print_security_headers(sec_headers)
-
-    # 4. Optional LFI Testing
-    lfi_results = []
+    # LFI Testing Module
     if args.lfi:
-        lfi_tester = LFITester(requester=requester, max_preview=args.max_preview)
-        try:
-            lfi_results = lfi_tester.run(args.target, args.param, args.wordlist, os_type)
-        except KeyboardInterrupt:
-            console.print("\\n[bold yellow][!][/bold yellow] LFI testing interrupted by user.")
-
-    # 5. JSON Export
-    if args.json_out:
-        output_data = {
-            "target": args.target,
-            "status_code": response.status_code,
-            "final_url": response.url,
-            "headers": headers if args.headers else {},
-            "technologies": technologies,
-            "security_headers": sec_headers,
-        }
-        if args.lfi:
-            output_data["lfi_results"] = lfi_results
+        if not args.param:
+            console.print("[bold red][!] LFI testing requires --param to specify which parameter to test.[/bold red]")
+        elif not args.wordlist:
+            console.print("[bold red][!] LFI testing requires a --wordlist of payloads.[/bold red]")
+        else:
+            # Check if param exists in the URL
+            parsed_params = [p['name'] for p in extract_params(final_url)]
+            if args.param not in parsed_params:
+                console.print(f"[bold yellow][!] Warning: Parameter '{args.param}' was not found in the original target URL. Testing will proceed anyway.[/bold yellow]")
             
-        export_json(args.json_out, output_data)
+            # Use console callback to print within the module instead of just a generic print
+            lfi_tester = LFITester(
+                requester=requester,
+                max_preview=args.max_preview,
+                stop_on_hit=args.stop_on_hit,
+                use_baseline=args.baseline
+            )
+            lfi_results = lfi_tester.run(final_url, args.param, args.wordlist, os_type, console_callback=console.print)
+            report_data["lfi_results"] = lfi_results
+
+    # Reporting
+    if args.json_out:
+        export_json(args.json_out, report_data)
+        console.print(f"[bold green][+][/bold green] JSON report exported to {args.json_out}")
+    if args.markdown_out:
+        export_markdown(args.markdown_out, report_data)
+        console.print(f"[bold green][+][/bold green] Markdown report exported to {args.markdown_out}")
+
+    console.print("[*] Scan complete.")
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        console.print("\\n[bold red][!][/bold red] Execution interrupted by user. Exiting.")
-        sys.exit(0)
+    main()

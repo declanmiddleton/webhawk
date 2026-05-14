@@ -42,41 +42,69 @@ def print_target_info(url: str, status_code: int, server: str = "Unknown", os_ty
     console.print(f"[bold green][+][/bold green] Server: {server}")
     console.print(f"[bold green][+][/bold green] OS Detected: {os_type}\\n")
 
-def print_technologies(technologies: List[Dict[str, str]]):
+def print_technologies(technologies: List[Dict[str, Any]], mode: str = 'pro', explain: bool = False):
     console.print("[bold green][+][/bold green] Technologies detected:")
     if not technologies:
         console.print("    No specific technologies detected.")
         return
 
-    table = Table(show_header=True, header_style="bold magenta")
-    table.add_column("Technology", style="cyan")
-    table.add_column("Confidence", justify="center")
-    table.add_column("Source", justify="center")
-    table.add_column("Evidence")
+    if mode == 'ctf':
+        for tech in technologies:
+            console.print(f"    [bold cyan]{tech['name']}[/bold cyan] ({tech['confidence']})")
+    else:
+        table = Table(show_header=True, header_style="bold magenta")
+        table.add_column("Technology", style="cyan")
+        table.add_column("Confidence", justify="center")
+        table.add_column("Evidence")
+    
+        for tech in technologies:
+            conf_color = "green" if tech["confidence"] == "High" else "yellow" if tech["confidence"] == "Medium" else "red"
+            table.add_row(
+                tech["name"],
+                f"[{conf_color}]{tech['confidence']}[/{conf_color}]",
+                tech.get("evidence", "")
+            )
+    
+        console.print(table)
+        
+        if explain:
+            console.print("\\n[bold yellow]Explanations & Reasoning:[/bold yellow]")
+            for tech in technologies:
+                console.print(f"  [bold cyan]{tech['name']}[/bold cyan]:")
+                console.print(f"    Reasoning: {tech.get('reasoning', 'No detailed reasoning provided.')}")
+                if tech.get('sources'):
+                    console.print(f"    Sources: {', '.join(tech['sources'])}")
 
-    for tech in technologies:
-        conf_color = "green" if tech["confidence"] == "High" else "yellow" if tech["confidence"] == "Medium" else "red"
-        table.add_row(
-            tech["name"],
-            f"[{conf_color}]{tech['confidence']}[/{conf_color}]",
-            tech["source"],
-            tech["evidence"]
-        )
-
-    console.print(table)
     console.print("")
 
-def print_security_headers(sec_headers: Dict[str, str]):
+def print_security_headers(sec_headers: Dict[str, Any], mode: str = 'pro', explain: bool = False):
     console.print("[bold green][+][/bold green] Security headers:")
-    for header, status in sec_headers.items():
+    for header, info in sec_headers.items():
+        status = info['status']
         color = "green" if status == "Present" else "red"
         console.print(f"    {header}: [{color}]{status}[/{color}]")
+        
+        if explain and status == "Missing":
+            console.print(f"      [dim]Meaning: {info['meaning']}[/dim]")
+            console.print(f"      [dim]Why it matters: {info['why_it_matters']}[/dim]")
+            console.print(f"      [dim]Recommendation: {info['recommendation']}[/dim]")
     console.print("")
 
-def export_json(filepath: str, data: Dict[str, Any]):
-    try:
-        with open(filepath, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2)
-        console.print(f"[bold green][+][/bold green] Results exported to {filepath}")
-    except Exception as e:
-        console.print(f"[bold red][!][/bold red] Failed to write JSON output: {str(e)}")
+def print_parameters(params: List[Dict[str, str]]):
+    if not params:
+        return
+    console.print("[bold green][+][/bold green] Interesting parameters:")
+    table = Table(show_header=True, header_style="bold magenta")
+    table.add_column("Parameter", style="cyan")
+    table.add_column("Interest", justify="center")
+    table.add_column("Reason")
+    
+    for p in params:
+        col = "red" if p["interest"] == "High" else "yellow" if p["interest"] == "Medium" else "white"
+        table.add_row(
+            p["name"],
+            f"[{col}]{p['interest']}[/{col}]",
+            p["reason"]
+        )
+    console.print(table)
+    console.print("")

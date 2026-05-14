@@ -3,6 +3,7 @@ import re
 from typing import List, Dict, Any
 from .requester import Requester
 from .utils import replace_param_in_url, redact_sensitive
+from .baseline import create_baseline, compare_baseline, BaselineProfile
 
 LFI_INDICATORS = {
     "Unix Passwd": r"root:x:0:0",
@@ -21,22 +22,26 @@ LFI_INDICATORS = {
 }
 
 class LFITester:
-    def __init__(self, requester: Requester, max_preview: int = 300):
+    def __init__(self, requester: Requester, max_preview: int = 300, stop_on_hit: bool = False, use_baseline: bool = False):
         self.requester = requester
         self.max_preview = max_preview
+        self.stop_on_hit = stop_on_hit
+        self.use_baseline = use_baseline
 
-    def run(self, url: str, param: str, wordlist_path: str, os_type: str = "Unknown") -> List[Dict[str, Any]]:
+    def run(self, url: str, param: str, wordlist_path: str, os_type: str = "Unknown", console_callback=None) -> List[Dict[str, Any]]:
         results = []
         if not os.path.exists(wordlist_path):
-            print(f"[!] LFI wordlist not found: {wordlist_path}")
+            if console_callback:
+                console_callback(f"[!] LFI wordlist not found: {wordlist_path}", style="red")
             return results
 
         with open(wordlist_path, 'r', encoding='utf-8', errors='ignore') as f:
             payloads = [line.strip() for line in f if line.strip()]
 
-        print(f"\n[+] LFI testing enabled")
-        print(f"[+] Parameter: {param}")
-        print(f"[+] OS Context: {os_type}")
+        if console_callback:
+            console_callback(f"\n[bold blue][+] LFI testing enabled[/bold blue]")
+            console_callback(f"  [+] Parameter: {param}")
+            console_callback(f"  [+] OS Context: {os_type}")
 
         filtered_payloads = []
         for p in payloads:
@@ -46,22 +51,42 @@ class LFITester:
                 continue
             filtered_payloads.append(p)
 
-        print(f"[+] Wordlist: {wordlist_path} ({len(filtered_payloads)} payloads applicable)\n")
+        if console_callback:
+            console_callback(f"  [+] Wordlist: {wordlist_path} ({len(filtered_payloads)} payloads applicable)\n")
+
+        baseline_profile = None
+        if self.use_baseline:
+            # Create a baseline using a safe test value
+            safe_url = replace_param_in_url(url, param, "webhawk_safe_test_value")
+            if console_callback:
+                console_callback(f"[*] Establishing baseline for parameter '{param}'...")
+            resp, err = self.requester.request(safe_url)
+            if resp:
+                baseline_profile = create_baseline(resp.text, resp.status_code)
+                if console_callback:
+                    console_callback(f"  [+] Baseline established: {baseline_profile.length} bytes, {baseline_profile.word_count} words.\n")
 
         for idx, payload in enumerate(filtered_payloads):
             test_url = replace_param_in_url(url, param, payload)
-            # We don't print every request unless verbose, handled via callback/prints here
-            # For simplicity in this module, we print a progress indicator
-            print(f"[*] Testing {idx+1}/{len(payloads)}: {payload}", end='\\r')
+            
+            print(f"[*] Testing {idx+1}/{len(filtered_payloads)}: {payload}", end='\r')
             
             response, error = self.requester.request(test_url, method="GET")
             
             if error:
-                # Optionally warn on errors, but might be noisy. Let's just continue
+                # E.g. max requests reached or timeout
+                if "Max requests" in error:
+                    break
                 continue
                 
             if response and response.text:
                 body = response.text
+                
+                diff_results = {}
+                if baseline_profile:
+                    diff_results = compare_baseline(baseline_profile, body, response.status_code)
+
+                hit_found = False
                 for indicator_name, pattern in LFI_INDICATORS.items():
                     match = re.search(pattern, body, re.IGNORECASE)
                     if match:
@@ -75,15 +100,25 @@ class LFITester:
                             "status_code": response.status_code,
                             "confidence": "High",
                             "indicator": indicator_name,
-                            "preview": redacted_preview
+                            "preview": redacted_preview,
+                            "baseline_diff": diff_results
                         }
                         results.append(result)
-                        print(f"\\n[!] Possible LFI detected")
-                        print(f"    Status: {response.status_code}")
-                        print(f"    Confidence: High")
-                        print(f"    Indicator: {indicator_name}")
-                        print(f"    Preview: {redacted_preview}\\n")
-                        break # Move to next payload if one indicator matches
+                        hit_found = True
                         
-        print(f"[*] LFI testing completed.\\n{' ' * 50}\\r", end='')
+                        if console_callback:
+                            console_callback(f"\n[bold red][!] Possible LFI detected[/bold red]")
+                            console_callback(f"    Payload: {payload}")
+                            console_callback(f"    Indicator: {indicator_name}")
+                            if diff_results:
+                                console_callback(f"    Difference from baseline: {diff_results['difference_percent']}%")
+                            console_callback(f"    Preview: {redacted_preview}\n")
+                        break
+                
+                if hit_found and self.stop_on_hit:
+                    if console_callback:
+                        console_callback(f"[*] Stopping on first hit as requested.\n")
+                    break
+                        
+        print(f"[*] LFI testing completed.\n{' ' * 50}\r", end='')
         return results
