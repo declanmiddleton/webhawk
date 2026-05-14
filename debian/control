@@ -1,0 +1,14 @@
+Source: webhawk
+Section: utils
+Priority: optional
+Maintainer: Declan <declan@example.com>
+Build-Depends: debhelper-compat (= 13), dh-python, python3-all, python3-setuptools
+Standards-Version: 4.6.0
+Homepage: https://github.com/declan/webhawk
+
+Package: webhawk
+Architecture: all
+Depends: ${misc:Depends}, ${python3:Depends}, python3-requests, python3-rich
+Description: An authorized web reconnaissance and LFI testing tool.
+ WebHawk fingerprints server technologies, analyzes headers and cookies,
+ and checks for security headers. It includes a safe LFI testing module.

