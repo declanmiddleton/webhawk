@@ -11,7 +11,7 @@ setup(
     ],
     author='Declan',
     description='An authorized web reconnaissance and LFI testing tool.',
-    url='https://github.com/declan/webhawk',
+    url='https://github.com/declanmiddleton/webhawk',
     classifiers=[
         'Programming Language :: Python :: 3',
         'License :: OSI Approved :: MIT License',

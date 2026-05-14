@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Declan <declan@example.com>
 Build-Depends: debhelper-compat (= 13), dh-python, python3-all, python3-setuptools
 Standards-Version: 4.6.0
-Homepage: https://github.com/declan/webhawk
+Homepage: https://github.com/declanmiddleton/webhawk
 
 Package: webhawk
 Architecture: all

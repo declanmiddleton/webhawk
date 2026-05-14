@@ -20,9 +20,9 @@ Follow the instructions at [Submitting Tools](https://www.kali.org/docs/tools/su
 
 **[Version]** - v1.0.0
 
-**[Homepage]** - https://github.com/declan/webhawk (Update to your actual remote repository URL)
+**[Homepage]** - https://github.com/declanmiddleton/webhawk (Update to your actual remote repository URL)
 
-**[Download]** - https://github.com/declan/webhawk/archive/refs/tags/v1.0.0.tar.gz (Update to match your repository URL)
+**[Download]** - https://github.com/declanmiddleton/webhawk/archive/refs/tags/v1.0.0.tar.gz (Update to match your repository URL)
 
 **[Author]** - Declan
 
@@ -38,7 +38,7 @@ Follow the instructions at [Submitting Tools](https://www.kali.org/docs/tools/su
 
 **[How to install]** - 
 ```bash
-wget https://github.com/declan/webhawk/archive/refs/tags/v1.0.0.tar.gz
+wget https://github.com/declanmiddleton/webhawk/archive/refs/tags/v1.0.0.tar.gz
 tar -xvf v1.0.0.tar.gz
 cd webhawk-1.0.0
 pip install .

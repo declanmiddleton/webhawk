@@ -18,7 +18,7 @@ WebHawk is an explainable web reconnaissance assistant for authorized testing. I
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/declan/webhawk.git
+git clone https://github.com/declanmiddleton/webhawk.git
 cd webhawk
 ```
 
